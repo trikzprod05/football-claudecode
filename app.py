@@ -82,6 +82,26 @@ def api_videos():
     exts = {".mp4",".webm",".mov",".mkv"}
     files = [f for f in os.listdir(ROOT) if os.path.splitext(f)[1].lower() in exts]
     return jsonify({"videos": sorted(files)})
+
+@app.route("/record", methods=["POST"])
+def record():
+    data = request.json or {}
+    url = data.get("url","").strip()
+    dur = int(data.get("duration", 300))
+    if not url:
+        return jsonify({"ok": False, "msg": "Missing URL"})
+    out = os.path.join(ROOT, "match.mp4")
+    try:
+        subprocess.run(["ffmpeg","-y","-i",url,"-t",str(dur),"-c","copy",out], cwd=ROOT, check=True, timeout=dur+60)
+        subprocess.run(["python3","scripts/moments.py",out,"--top","3"], cwd=ROOT, check=True, timeout=600)
+        import glob as g
+        job_dirs = sorted(g.glob(os.path.join(ROOT, "jobs", "*")), key=os.path.getmtime, reverse=True)
+        if job_dirs:
+            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur"], cwd=ROOT, check=True, timeout=600)
+        return jsonify({"ok": True, "msg": "Recorded and clipped!"})
+    except Exception as e:
+        return jsonify({"ok": False, "msg": str(e)})
+
 def files(filename):
     return send_from_directory(ROOT, filename)
 
@@ -153,24 +173,9 @@ def relationship():
     return send_from_directory(ROOT, "relationship.html")
 
 
-@app.route("/record", methods=["POST"])
-def record():
-    data = request.json or {}
-    url = data.get("url","").strip()
-    dur = int(data.get("duration", 300))
-    if not url:
-        return jsonify({"ok": False, "msg": "Missing URL"})
-    out = os.path.join(ROOT, "match.mp4")
-    try:
-        subprocess.run(["ffmpeg","-y","-i",url,"-t",str(dur),"-c","copy",out], cwd=ROOT, check=True, timeout=dur+60)
-        subprocess.run(["python3","scripts/moments.py",out,"--top","3"], cwd=ROOT, check=True, timeout=600)
-        import glob as g
-        job_dirs = sorted(g.glob(os.path.join(ROOT, "jobs", "*")), key=os.path.getmtime, reverse=True)
-        if job_dirs:
-            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur"], cwd=ROOT, check=True, timeout=600)
-        return jsonify({"ok": True, "msg": "Recorded and clipped!"})
-    except Exception as e:
-        return jsonify({"ok": False, "msg": str(e)})
+@app.route("/<path:filename>")
+def files(filename):
+    return send_from_directory(ROOT, filename)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
