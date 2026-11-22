@@ -177,5 +177,21 @@ def relationship():
 def files(filename):
     return send_from_directory(ROOT, filename)
 
+@app.route("/screen-record", methods=["POST"])
+def screen_record():
+    data = request.json or {}
+    dur = int(data.get("duration", 60))
+    out = os.path.join(ROOT, "screen.mp4")
+    try:
+        subprocess.run(["ffmpeg","-y","-f","gdigrab","-framerate","30","-i","desktop","-t",str(dur),"-c:v","libx264","-preset","fast","-crf","23",out], cwd=ROOT, check=True, timeout=dur+30)
+        subprocess.run(["python3","scripts/moments.py",out,"--top","3"], cwd=ROOT, check=True, timeout=600)
+        import glob as g
+        job_dirs = sorted(g.glob(os.path.join(ROOT, "jobs", "*")), key=os.path.getmtime, reverse=True)
+        if job_dirs:
+            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur"], cwd=ROOT, check=True, timeout=600)
+        return jsonify({"ok": True, "msg": "Screen recorded and clipped!"})
+    except Exception as e:
+        return jsonify({"ok": False, "msg": str(e)})
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
