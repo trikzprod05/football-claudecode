@@ -107,7 +107,8 @@ def z(a):
 
 def smooth(a, k):
     k = max(1, int(k))
-    return np.convolve(a, np.ones(k) / k, mode="same")
+    result = np.convolve(a, np.ones(k) / k, mode="same")
+    return result[:len(a)]
 
 
 def main():
