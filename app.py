@@ -67,7 +67,7 @@ def create():
             import glob as g
             job_dirs = sorted(g.glob(os.path.join(ROOT, "jobs", "*")), key=os.path.getmtime, reverse=True)
             if job_dirs:
-                subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur"], cwd=ROOT, check=True, timeout=600)
+subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur", "--captions", "none"], cwd=ROOT, check=True, timeout=600)
             return jsonify({"ok": True, "msg": "Clip created from top trending video!"})
         debug = ""
         if os.path.exists(trends_path):
@@ -97,7 +97,7 @@ def record():
         import glob as g
         job_dirs = sorted(g.glob(os.path.join(ROOT, "jobs", "*")), key=os.path.getmtime, reverse=True)
         if job_dirs:
-            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur"], cwd=ROOT, check=True, timeout=600)
+            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur", "--captions", "none"], cwd=ROOT, check=True, timeout=600)
         return jsonify({"ok": True, "msg": "Recorded and clipped!"})
     except Exception as e:
         return jsonify({"ok": False, "msg": str(e)})
@@ -188,7 +188,7 @@ def screen_record():
         import glob as g
         job_dirs = sorted(g.glob(os.path.join(ROOT, "jobs", "*")), key=os.path.getmtime, reverse=True)
         if job_dirs:
-            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur"], cwd=ROOT, check=True, timeout=600)
+            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur", "--captions", "none"], cwd=ROOT, check=True, timeout=600)
         return jsonify({"ok": True, "msg": "Screen recorded and clipped!"})
     except Exception as e:
         return jsonify({"ok": False, "msg": str(e)})
