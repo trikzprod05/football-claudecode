@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relationship Content Factory</title>
+<style>
+* { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#FAF7F0; color:#242424; margin:0; padding:24px; }
+.max { max-width:900px; margin:0 auto; }
+h1 { font-size:28px; margin:0 0 8px; color:#C9614A; }
+p.sub { color:#666; margin:0 0 24px; }
+.card { background:#fff; border:1px solid #ddd; border-radius:16px; padding:24px; margin-bottom:16px; box-shadow:0 2px 8px rgba(0,0,0,0.04); }
+label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; color:#5A5A5A; text-transform:uppercase; letter-spacing:.04em; }
+input, select, textarea { width:100%; padding:10px 12px; border:1px solid #d0c4b8; border-radius:8px; font-size:14px; background:#fff; }
+textarea { min-height:90px; resize:vertical; }
+.row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media (max-width:640px){ .row{grid-template-columns:1fr;} }
+button { background:#242424; color:#fff; border:none; padding:12px 20px; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; margin-top:18px; }
+button:hover { background:#3a3a3a; }
+button:disabled { opacity:.6; cursor:not-allowed; }
+.secondary { background:#C9614A; margin-left:10px; }
+.secondary:hover { background:#A94E38; }
+#result { margin-top:16px; padding:16px; background:#F0E6DA; border-radius:12px; display:none; font-size:14px; line-height:1.5; white-space:pre-wrap; border-left:4px solid #C9614A; }
+.queue table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+.queue th, .queue td { border-bottom:1px solid #e2d7cc; padding:8px 6px; text-align:left; }
+.queue th { color:#666; font-size:11px; text-transform:uppercase; }
+.badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; text-transform:uppercase; }
+.badge.pending { background:#e7dcd0; color:#8a5a3e; }
+.badge.posted { background:#d7eadf; color:#2f6b3a; }
+.badge.failed { background:#f8d7da; color:#842029; }
+.nav { margin-bottom:16px; font-size:13px; color:#666; }
+.nav a { color:#C9614A; text-decoration:none; margin-right:16px; }
+.nav a:hover { text-decoration:underline; }
+.hint { font-size:12px; color:#8a8a8a; margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="max">
+  <nav class="nav"><a href="/">Football App</a> &middot; Relationship Factory</nav>
+  <h1>Relationship Content Factory</h1>
+  <p class="sub">Generate 9:16 Reels, 4:5 carousels, quote cards, captions — then schedule autoposts to Facebook, YouTube, TikTok.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">1. Generate package</h2>
+    <div class="row">
+      <div>
+        <label>Topic</label>
+        <input id="topic" placeholder="e.g. emotionally unavailable partners">
+      </div>
+      <div>
+        <label>Hook banner (max 8 words)</label>
+        <input id="hook" placeholder="e.g. 3 signs he's emotionally unavailable">
+      </div>
+    </div>
+    <label>Source video URL or file (optional — cuts a reel from this)</label>
+    <input id="source" placeholder="https://www.youtube.com/watch?v=... or local file">
+    <div style="margin-top:14px">
+      <label style="display:flex;align-items:center;gap:8px; font-weight:600; font-size:13px;">
+        <input type="checkbox" id="sched"> Schedule autopost after generate
+      </label>
+    </div>
+    <div id="schedOpts" style="margin-top:12px; padding:12px; background:#F0E6DA; border-radius:8px; display:none">
+      <div class="row">
+        <div>
+          <label>Platform</label>
+          <select id="plat"><option>facebook</option><option>youtube</option><option>tiktok</option></select>
+        </div>
+        <div>
+          <label>Every N hours</label>
+          <input id="every" type="number" value="1" min="1">
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <label>Start at (UTC)</label>
+        <input id="at" type="datetime-local">
+      </div>
+      <div class="hint">Tip: set tokens in config.json before scheduling. First post uses --at; repeats every N hours.</div>
+    </div>
+    <button id="btnGen">Generate package</button>
+    <div id="result"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">2. Schedule / Queue</h2>
+    <div class="row">
+      <div>
+        <label>Platform</label>
+        <select id="qPlat"><option>facebook</option><option>youtube</option><option>tiktok</option></select>
+      </div>
+      <div>
+        <label>File path (relative to app folder)</label>
+        <input id="qFile" placeholder="output/2026-11-22_topic/reel_9x16.mp4">
+      </div>
+    </div>
+    <label>Caption</label>
+    <textarea id="qCap" placeholder="Caption text..."></textarea>
+    <div class="row">
+      <div>
+        <label>Post at (UTC)</label>
+        <input id="qAt" type="datetime-local">
+      </div>
+      <div>
+        <label>Repeat every N minutes</label>
+        <input id="qEvery" type="number" value="60" min="1">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Total times</label>
+        <input id="qTimes" type="number" value="5" min="1">
+      </div>
+      <div>
+        <label>Title (YouTube)</label>
+        <input id="qTitle" placeholder="optional">
+      </div>
+    </div>
+    <button id="btnSched">Add to queue</button>
+    <button class="secondary" id="btnRun">Run due now</button>
+    <div class="queue" id="queueBox">
+      <table>
+        <thead><tr><th>ID</th><th>Status</th><th>Platform</th><th>Run at</th><th>File</th><th>Msg</th></tr></thead>
+        <tbody id="queueList"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const base = '';
+async function api(path, body){
+  const r = await fetch(base+path, {method:'POST', headers:{'Content-Type':'application/json'}, body: body?JSON.stringify(body):undefined});
+  const t = await r.text();
+  try { return {ok:r.ok, json: JSON.parse(t)}; } catch(e){ return {ok:r.ok, text:t}; }
+}
+function setVis(id, show){ document.getElementById(id).style.display = show?'block':'none'; }
+document.getElementById('sched').onchange = function(){ setVis('schedOpts', this.checked); };
+
+document.getElementById('btnGen').onclick = async function(){
+  const b = document.getElementById('btnGen'); b.disabled = true;
+  const res = document.getElementById('result');
+  const topic = document.getElementById('topic').value.trim();
+  if(!topic){ alert('Enter a topic'); b.disabled=false; return; }
+  const body = { topic, hook: document.getElementById('hook').value.trim() };
+  const src = document.getElementById('source').value.trim();
+  if(src){ body.source = true; }   // --source flag: treat topic as a video url/file
+  const sched = document.getElementById('sched').checked;
+  if(sched){
+    body.schedule_platform = document.getElementById('plat').value;
+    body.schedule_every = parseInt(document.getElementById('every').value)||1;
+    body.schedule_count = 5;
+  }
+  try {
+    const out = await api('/generate', body);
+    res.style.display='block';
+    res.textContent = (out.json && out.json.msg) || (out.text||'');
+    if(out.json && out.json.folder) res.textContent += '\nFolder: '+out.json.folder;
+    if(!out.ok) res.style.borderLeftColor='#842029';
+  } catch(e){ res.style.display='block'; res.textContent='Error: '+e.message; res.style.borderLeftColor='#842029'; }
+  b.disabled=false;
+};
+
+async function loadQueue(){
+  const r = await fetch(base+'/queue');
+  const j = await r.json();
+  const tbody = document.getElementById('queueList');
+  tbody.innerHTML = '';
+  (j.queue||[]).forEach(q=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${q.id}</td><td><span class="badge ${q.status}">${q.status}</span></td><td>${q.platform}</td><td>${q.run_at}</td><td>${q.file}</td><td>${q.msg||''}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+document.getElementById('btnSched').onclick = async function(){
+  const now = new Date();
+  const at = document.getElementById('qAt').value || now.toISOString().slice(0,16);
+  const body = {
+    platform: document.getElementById('qPlat').value,
+    file: document.getElementById('qFile').value.trim(),
+    caption: document.getElementById('qCap').value.trim(),
+    at: at,
+    title: document.getElementById('qTitle').value.trim(),
+    every: parseInt(document.getElementById('qEvery').value)||60,
+    times: parseInt(document.getElementById('qTimes').value)||5
+  };
+  if(!body.file||!body.caption){ alert('Fill file and caption'); return; }
+  const out = await api('/schedule', body);
+  alert((out.json&&out.json.msg)||(out.text||'done'));
+  loadQueue();
+};
+document.getElementById('btnRun').onclick = async function(){
+  const out = await api('/run-once');
+  alert((out.json&&out.json.msg)||(out.text||'done'));
+  loadQueue();
+};
+loadQueue();
+</script>
+</body>
+</html>

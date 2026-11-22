@@ -1,0 +1,12 @@
+{
+  "facebook": {
+    "page_id": "",
+    "token": ""
+  },
+  "youtube": {
+    "token": ""
+  },
+  "tiktok": {
+    "token": ""
+  }
+}

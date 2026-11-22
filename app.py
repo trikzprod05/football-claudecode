@@ -1,8 +1,12 @@
 from flask import Flask, request, jsonify, send_from_directory
-import os, subprocess, requests
+import os, subprocess, requests, json
+from pathlib import Path
+from datetime import datetime, timezone
 
 app = Flask(__name__, static_folder=".")
 ROOT = os.path.dirname(os.path.abspath(__file__))
+OUTPUT = Path(ROOT) / "output"
+SCHEDULE = OUTPUT / "schedule.json"
 
 @app.route("/")
 def home():
@@ -80,6 +84,93 @@ def api_videos():
     return jsonify({"videos": sorted(files)})
 def files(filename):
     return send_from_directory(ROOT, filename)
+
+
+@app.route("/generate", methods=["POST"])
+def generate():
+    data = request.json or {}
+    topic = data.get("topic", "").strip()
+    if not topic:
+        return jsonify({"ok": False, "msg": "Missing topic"})
+    cmd = ["python", "scripts/content_factory.py", "generate", topic]
+    if data.get("source"):
+        cmd += ["--source"]
+    if data.get("hook"):
+        cmd += ["--hook", data["hook"]]
+    for k in ("headline", "sub", "pattern_title", "pattern_body", "psych_title", "psych_body",
+              "shift_title", "shift_script", "shift_label", "takeaway", "quote", "author"):
+        if data.get(k):
+            cmd += [f"--{k}", str(data[k])]
+    if data.get("schedule_platform"):
+        cmd += ["--schedule-platform", data["schedule_platform"],
+                "--schedule-every", str(data.get("schedule_every", 1)),
+                "--schedule-count", str(data.get("schedule_count", 5))]
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+    folder = None
+    for line in r.stdout.splitlines():
+        if line.startswith("PACKAGE COMPLETE ->"):
+            folder = line.split("->", 1)[1].strip()
+    return jsonify({"ok": r.returncode == 0, "msg": r.stdout[-1500:] or r.stderr[-500:],
+                    "folder": folder, "stderr": r.stderr[-500:]})
+
+
+@app.route("/schedule", methods=["POST"])
+def schedule_add():
+    data = request.json or {}
+    platform = data.get("platform"); file = data.get("file")
+    caption = data.get("caption"); at = data.get("at")
+    if not (platform and file and caption and at):
+        return jsonify({"ok": False, "msg": "Need platform, file, caption, at"})
+    cmd = ["python", "scripts/scheduler.py", "add", "--platform", platform,
+           "--file", file, "--caption", caption, "--at", at]
+    if data.get("title"): cmd += ["--title", data["title"]]
+    if data.get("every"): cmd += ["--every", str(data["every"])]
+    if data.get("times"): cmd += ["--times", str(data["times"])]
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return jsonify({"ok": r.returncode == 0, "msg": (r.stdout or r.stderr).strip()})
+
+
+@app.route("/queue", methods=["GET"])
+def queue():
+    if not SCHEDULE.exists():
+        return jsonify({"queue": []})
+    try:
+        items = json.loads(SCHEDULE.read_text(encoding="utf-8"))
+    except Exception:
+        items = []
+    return jsonify({"queue": items})
+
+
+@app.route("/run-once", methods=["POST"])
+def run_once():
+    r = subprocess.run(["python", "scripts/scheduler.py", "run-once"], cwd=ROOT,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return jsonify({"ok": r.returncode == 0, "msg": (r.stdout or r.stderr).strip()})
+
+
+@app.route("/relationship")
+def relationship():
+    return send_from_directory(ROOT, "relationship.html")
+
+
+@app.route("/record", methods=["POST"])
+def record():
+    data = request.json or {}
+    url = data.get("url","").strip()
+    dur = int(data.get("duration", 300))
+    if not url:
+        return jsonify({"ok": False, "msg": "Missing URL"})
+    out = os.path.join(ROOT, "match.mp4")
+    try:
+        subprocess.run(["ffmpeg","-y","-i",url,"-t",str(dur),"-c","copy",out], cwd=ROOT, check=True, timeout=dur+60)
+        subprocess.run(["python3","scripts/moments.py",out,"--top","3"], cwd=ROOT, check=True, timeout=600)
+        import glob as g
+        job_dirs = sorted(g.glob(os.path.join(ROOT, "jobs", "*")), key=os.path.getmtime, reverse=True)
+        if job_dirs:
+            subprocess.run(["python3","scripts/cut.py", job_dirs[0], "--pick", "1", "--layout", "blur"], cwd=ROOT, check=True, timeout=600)
+        return jsonify({"ok": True, "msg": "Recorded and clipped!"})
+    except Exception as e:
+        return jsonify({"ok": False, "msg": str(e)})
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
